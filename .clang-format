@@ -1,0 +1,16 @@
+BasedOnStyle: LLVM
+ColumnLimit: 120
+IndentWidth: 2
+UseTab: Never
+AccessModifierOffset: -2
+BreakBeforeBraces: Allman
+PointerAlignment: Left
+ReferenceAlignment: Left
+SpaceBeforeParens: ControlStatements
+BinPackArguments: false
+BinPackParameters: false
+BreakConstructorInitializers: AfterColon
+ConstructorInitializerAllOnOneLineOrOnePerLine: true
+IndentCaseLabels: true
+AlwaysBreakTemplateDeclarations: true
+AllowShortFunctionsOnASingleLine: false

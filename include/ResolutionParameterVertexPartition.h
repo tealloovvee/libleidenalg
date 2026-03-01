@@ -5,29 +5,31 @@
 
 class LIBLEIDENALG_EXPORT ResolutionParameterVertexPartition : public MutableVertexPartition
 {
-  public:
-    ResolutionParameterVertexPartition(Graph* graph,
-          vector<size_t> membership, double resolution_parameter);
-    ResolutionParameterVertexPartition(Graph* graph,
-          vector<size_t> membership);
-    ResolutionParameterVertexPartition(Graph* graph, double resolution_parameter);
-    ResolutionParameterVertexPartition(Graph* graph);
-    virtual ~ResolutionParameterVertexPartition();
+public:
+  ResolutionParameterVertexPartition(Graph* graph, vector<size_t> membership, double resolution_parameter);
 
-    double resolution_parameter;
+  ResolutionParameterVertexPartition(Graph* graph, vector<size_t> membership);
 
-    virtual double quality()
-    {
-      return this->quality(this->resolution_parameter);
-    };
+  ResolutionParameterVertexPartition(Graph* graph, double resolution_parameter);
 
-    virtual double quality(double resolution_parameter)
-    {
-      throw Exception("Function not implemented. This should be implemented in a derived class, since the base class does not implement a specific method.");
-    };
+  ResolutionParameterVertexPartition(Graph* graph);
 
-  private:
+  virtual ~ResolutionParameterVertexPartition();
 
+  double resolution_parameter;
+
+  virtual double quality()
+  {
+    return this->quality(this->resolution_parameter);
+  };
+
+  virtual double quality(double resolution_parameter)
+  {
+    throw Exception("Function not implemented. This should be implemented in a derived class, since the base class "
+                    "does not implement a specific method.");
+  };
+
+private:
 };
 
 #endif // RESOLUTIONPARAMETERVERTEXPARTITION_H
