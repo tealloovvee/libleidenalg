@@ -1,9 +1,16 @@
 #include "MutableVertexPartition.h"
 
+#include <algorithm>
+#include <queue>
+
 #ifdef DEBUG
+#include <iostream>
 using std::cerr;
 using std::endl;
 #endif
+
+using std::priority_queue;
+using std::vector;
 
 /****************************************************************************
   Create a new vertex partition.
@@ -484,8 +491,10 @@ void MutableVertexPartition::renumber_communities(vector<size_t> const& fixed_no
 
 void MutableVertexPartition::renumber_communities(vector<size_t> const& membership)
 {
+#ifdef DEBUG
   cerr << "This function is deprecated, use MutableVertexPartition::set_membership(vector<size_t> const& membership)"
        << endl;
+#endif
   this->set_membership(membership);
 }
 

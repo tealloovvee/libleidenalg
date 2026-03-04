@@ -5,8 +5,8 @@ target_sources(libleidenalg
   BASE_DIRS 
     ${PROJECT_SOURCE_DIR}/include/
   FILES 
-    Optimiser.h 
     GraphHelper.h 
+    Optimiser.h 
     MutableVertexPartition.h
     
     ModularityVertexPartition.h

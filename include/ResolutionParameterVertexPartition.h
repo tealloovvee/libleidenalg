@@ -1,14 +1,18 @@
 #ifndef RESOLUTIONPARAMETERVERTEXPARTITION_H
 #define RESOLUTIONPARAMETERVERTEXPARTITION_H
 
+#include <cstddef>
+#include <vector>
+
+#include "GraphHelper.h"
 #include "MutableVertexPartition.h"
 
 class LIBLEIDENALG_EXPORT ResolutionParameterVertexPartition : public MutableVertexPartition
 {
 public:
-  ResolutionParameterVertexPartition(Graph* graph, vector<size_t> membership, double resolution_parameter);
+  ResolutionParameterVertexPartition(Graph* graph, std::vector<size_t> membership, double resolution_parameter);
 
-  ResolutionParameterVertexPartition(Graph* graph, vector<size_t> membership);
+  ResolutionParameterVertexPartition(Graph* graph, std::vector<size_t> membership);
 
   ResolutionParameterVertexPartition(Graph* graph, double resolution_parameter);
 
@@ -28,8 +32,6 @@ public:
     throw Exception("Function not implemented. This should be implemented in a derived class, since the base class "
                     "does not implement a specific method.");
   };
-
-private:
 };
 
 #endif // RESOLUTIONPARAMETERVERTEXPARTITION_H

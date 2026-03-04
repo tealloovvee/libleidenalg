@@ -1,17 +1,15 @@
 #ifndef OPTIMISER_H
 #define OPTIMISER_H
+
+#include "libleidenalg_export.h"
+
+#include <cstddef>
+#include <vector>
+
+#include <igraph/igraph.h>
+
 #include "GraphHelper.h"
 #include "MutableVertexPartition.h"
-
-#include <cfloat>
-#include <iostream>
-#include <map>
-#include <set>
-
-using std::cerr;
-using std::endl;
-using std::map;
-using std::set;
 
 /****************************************************************************
 Class for doing community detection using the Leiden algorithm.
@@ -29,10 +27,11 @@ public:
 
   double optimise_partition(MutableVertexPartition* partition);
 
-  double optimise_partition(MutableVertexPartition* partition, vector<bool> const& is_membership_fixed);
+  double optimise_partition(MutableVertexPartition* partition, std::vector<bool> const& is_membership_fixed);
 
-  double
-  optimise_partition(MutableVertexPartition* partition, vector<bool> const& is_membership_fixed, size_t max_comm_size);
+  double optimise_partition(MutableVertexPartition* partition,
+                            std::vector<bool> const& is_membership_fixed,
+                            size_t max_comm_size);
 
   template <class T>
   T* find_partition(Graph* graph);
@@ -44,13 +43,13 @@ public:
   // Each node will be in the same community in all graphs, and the graphs are expected to have identical nodes
   // Optionally we can loop over all possible communities instead of only the neighbours. In the case of negative
   // layer weights this may be necessary.
-  double optimise_partition(vector<MutableVertexPartition*> partitions,
-                            vector<double> layer_weights,
-                            vector<bool> const& is_membership_fixed);
+  double optimise_partition(std::vector<MutableVertexPartition*> partitions,
+                            std::vector<double> layer_weights,
+                            std::vector<bool> const& is_membership_fixed);
 
-  double optimise_partition(vector<MutableVertexPartition*> partitions,
-                            vector<double> layer_weights,
-                            vector<bool> const& is_membership_fixed,
+  double optimise_partition(std::vector<MutableVertexPartition*> partitions,
+                            std::vector<double> layer_weights,
+                            std::vector<bool> const& is_membership_fixed,
                             size_t max_comm_size);
 
   double move_nodes(MutableVertexPartition* partition);
@@ -58,37 +57,37 @@ public:
   double move_nodes(MutableVertexPartition* partition, int consider_comms);
 
   double move_nodes(MutableVertexPartition* partition,
-                    vector<bool> const& is_membership_fixed,
+                    std::vector<bool> const& is_membership_fixed,
                     int consider_comms,
                     bool renumber_fixed_nodes);
 
   double move_nodes(MutableVertexPartition* partition,
-                    vector<bool> const& is_membership_fixed,
+                    std::vector<bool> const& is_membership_fixed,
                     int consider_comms,
                     bool renumber_fixed_nodes,
                     size_t max_comm_size);
 
-  double move_nodes(vector<MutableVertexPartition*> partitions,
-                    vector<double> layer_weights,
-                    vector<bool> const& is_membership_fixed,
+  double move_nodes(std::vector<MutableVertexPartition*> partitions,
+                    std::vector<double> layer_weights,
+                    std::vector<bool> const& is_membership_fixed,
                     bool renumber_fixed_nodes);
 
-  double move_nodes(vector<MutableVertexPartition*> partitions,
-                    vector<double> layer_weights,
-                    vector<bool> const& is_membership_fixed,
+  double move_nodes(std::vector<MutableVertexPartition*> partitions,
+                    std::vector<double> layer_weights,
+                    std::vector<bool> const& is_membership_fixed,
                     int consider_comms,
                     int consider_empty_community);
 
-  double move_nodes(vector<MutableVertexPartition*> partitions,
-                    vector<double> layer_weights,
-                    vector<bool> const& is_membership_fixed,
+  double move_nodes(std::vector<MutableVertexPartition*> partitions,
+                    std::vector<double> layer_weights,
+                    std::vector<bool> const& is_membership_fixed,
                     int consider_comms,
                     int consider_empty_community,
                     bool renumber_fixed_nodes);
 
-  double move_nodes(vector<MutableVertexPartition*> partitions,
-                    vector<double> layer_weights,
-                    vector<bool> const& is_membership_fixed,
+  double move_nodes(std::vector<MutableVertexPartition*> partitions,
+                    std::vector<double> layer_weights,
+                    std::vector<bool> const& is_membership_fixed,
                     int consider_comms,
                     int consider_empty_community,
                     bool renumber_fixed_nodes,
@@ -99,30 +98,30 @@ public:
   double merge_nodes(MutableVertexPartition* partition, int consider_comms);
 
   double merge_nodes(MutableVertexPartition* partition,
-                     vector<bool> const& is_membership_fixed,
+                     std::vector<bool> const& is_membership_fixed,
                      int consider_comms,
                      bool renumber_fixed_nodes);
 
   double merge_nodes(MutableVertexPartition* partition,
-                     vector<bool> const& is_membership_fixed,
+                     std::vector<bool> const& is_membership_fixed,
                      int consider_comms,
                      bool renumber_fixed_nodes,
                      size_t max_comm_size);
 
-  double merge_nodes(vector<MutableVertexPartition*> partitions,
-                     vector<double> layer_weights,
-                     vector<bool> const& is_membership_fixed,
+  double merge_nodes(std::vector<MutableVertexPartition*> partitions,
+                     std::vector<double> layer_weights,
+                     std::vector<bool> const& is_membership_fixed,
                      bool renumber_fixed_nodes);
 
-  double merge_nodes(vector<MutableVertexPartition*> partitions,
-                     vector<double> layer_weights,
-                     vector<bool> const& is_membership_fixed,
+  double merge_nodes(std::vector<MutableVertexPartition*> partitions,
+                     std::vector<double> layer_weights,
+                     std::vector<bool> const& is_membership_fixed,
                      int consider_comms,
                      bool renumber_fixed_nodes);
 
-  double merge_nodes(vector<MutableVertexPartition*> partitions,
-                     vector<double> layer_weights,
-                     vector<bool> const& is_membership_fixed,
+  double merge_nodes(std::vector<MutableVertexPartition*> partitions,
+                     std::vector<double> layer_weights,
+                     std::vector<bool> const& is_membership_fixed,
                      int consider_comms,
                      bool renumber_fixed_nodes,
                      size_t max_comm_size);
@@ -138,17 +137,17 @@ public:
                                 MutableVertexPartition* constrained_partition,
                                 size_t max_comm_size);
 
-  double move_nodes_constrained(vector<MutableVertexPartition*> partitions,
-                                vector<double> layer_weights,
+  double move_nodes_constrained(std::vector<MutableVertexPartition*> partitions,
+                                std::vector<double> layer_weights,
                                 MutableVertexPartition* constrained_partition);
 
-  double move_nodes_constrained(vector<MutableVertexPartition*> partitions,
-                                vector<double> layer_weights,
+  double move_nodes_constrained(std::vector<MutableVertexPartition*> partitions,
+                                std::vector<double> layer_weights,
                                 int consider_comms,
                                 MutableVertexPartition* constrained_partition);
 
-  double move_nodes_constrained(vector<MutableVertexPartition*> partitions,
-                                vector<double> layer_weights,
+  double move_nodes_constrained(std::vector<MutableVertexPartition*> partitions,
+                                std::vector<double> layer_weights,
                                 int consider_comms,
                                 MutableVertexPartition* constrained_partition,
                                 size_t max_comm_size);
@@ -164,17 +163,17 @@ public:
                                  MutableVertexPartition* constrained_partition,
                                  size_t max_comm_size);
 
-  double merge_nodes_constrained(vector<MutableVertexPartition*> partitions,
-                                 vector<double> layer_weights,
+  double merge_nodes_constrained(std::vector<MutableVertexPartition*> partitions,
+                                 std::vector<double> layer_weights,
                                  MutableVertexPartition* constrained_partition);
 
-  double merge_nodes_constrained(vector<MutableVertexPartition*> partitions,
-                                 vector<double> layer_weights,
+  double merge_nodes_constrained(std::vector<MutableVertexPartition*> partitions,
+                                 std::vector<double> layer_weights,
                                  int consider_comms,
                                  MutableVertexPartition* constrained_partition);
 
-  double merge_nodes_constrained(vector<MutableVertexPartition*> partitions,
-                                 vector<double> layer_weights,
+  double merge_nodes_constrained(std::vector<MutableVertexPartition*> partitions,
+                                 std::vector<double> layer_weights,
                                  int consider_comms,
                                  MutableVertexPartition* constrained_partition,
                                  size_t max_comm_size);

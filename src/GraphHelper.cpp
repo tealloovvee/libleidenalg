@@ -1,9 +1,14 @@
 #include "GraphHelper.h"
 
+#include "MutableVertexPartition.h"
+
 #ifdef DEBUG
+#include <iostream>
 using std::cerr;
 using std::endl;
 #endif
+
+using std::vector;
 
 vector<size_t> range(size_t n)
 {

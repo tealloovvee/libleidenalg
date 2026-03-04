@@ -1,5 +1,13 @@
 #include "CPMVertexPartition.h"
 
+#ifdef DEBUG
+#include <iostream>
+using std::cerr;
+using std::endl;
+#endif
+
+using std::vector;
+
 CPMVertexPartition::CPMVertexPartition(Graph* graph, vector<size_t> membership, double resolution_parameter) :
     LinearResolutionParameterVertexPartition(graph, membership, resolution_parameter)
 {

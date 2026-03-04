@@ -1,31 +1,22 @@
 #ifndef GRAPHHELPER_INCLUDED
 #define GRAPHHELPER_INCLUDED
 
-#include <igraph/igraph.h>
-
 #include "libleidenalg_export.h"
 
-#include <cstdbool>
-#include <deque>
-#include <exception>
-#include <set>
+#include <cstddef>
 #include <vector>
 
-// #ifdef DEBUG
+#include <igraph/igraph.h>
+
+#ifdef DEBUG
 #include <iostream>
 using std::cerr;
 using std::endl;
-// #endif
+#endif
 
 class MutableVertexPartition;
 
-using std::deque;
-using std::make_pair;
-using std::pair;
-using std::set;
-using std::vector;
-
-vector<size_t> range(size_t n);
+std::vector<size_t> range(size_t n);
 
 bool orderCSize(const size_t* A, const size_t* B);
 
@@ -34,7 +25,7 @@ double KL(double q, double p);
 double KLL(double q, double p);
 
 template <class T>
-T sum(vector<T> vec)
+T sum(std::vector<T> vec)
 {
   T sum_of_elems = T();
   for (T x : vec)
@@ -64,25 +55,28 @@ inline size_t get_random_int(size_t from, size_t to, igraph_rng_t* rng)
   return igraph_rng_get_integer(rng, from, to);
 };
 
-void shuffle(vector<size_t>& v, igraph_rng_t* rng);
+void shuffle(std::vector<size_t>& v, igraph_rng_t* rng);
 
 class LIBLEIDENALG_EXPORT Graph
 {
 public:
   Graph(igraph_t* graph,
-        vector<double> const& edge_weights,
-        vector<double> const& node_sizes,
-        vector<double> const& node_self_weights,
+        std::vector<double> const& edge_weights,
+        std::vector<double> const& node_sizes,
+        std::vector<double> const& node_self_weights,
         int correct_self_loops);
 
   Graph(igraph_t* graph,
-        vector<double> const& edge_weights,
-        vector<double> const& node_sizes,
-        vector<double> const& node_self_weights);
+        std::vector<double> const& edge_weights,
+        std::vector<double> const& node_sizes,
+        std::vector<double> const& node_self_weights);
 
-  Graph(igraph_t* graph, vector<double> const& edge_weights, vector<double> const& node_sizes, int correct_self_loops);
+  Graph(igraph_t* graph,
+        std::vector<double> const& edge_weights,
+        std::vector<double> const& node_sizes,
+        int correct_self_loops);
 
-  Graph(igraph_t* graph, vector<double> const& edge_weights, vector<double> const& node_sizes);
+  Graph(igraph_t* graph, std::vector<double> const& edge_weights, std::vector<double> const& node_sizes);
 
   Graph(igraph_t* graph, int correct_self_loops);
 
@@ -92,13 +86,13 @@ public:
 
   ~Graph();
 
-  static Graph* GraphFromEdgeWeights(igraph_t* graph, vector<double> const& edge_weights, int correct_self_loops);
+  static Graph* GraphFromEdgeWeights(igraph_t* graph, std::vector<double> const& edge_weights, int correct_self_loops);
 
-  static Graph* GraphFromEdgeWeights(igraph_t* graph, vector<double> const& edge_weights);
+  static Graph* GraphFromEdgeWeights(igraph_t* graph, std::vector<double> const& edge_weights);
 
-  static Graph* GraphFromNodeSizes(igraph_t* graph, vector<double> const& node_sizes, int correct_self_loops);
+  static Graph* GraphFromNodeSizes(igraph_t* graph, std::vector<double> const& node_sizes, int correct_self_loops);
 
-  static Graph* GraphFromNodeSizes(igraph_t* graph, vector<double> const& node_sizes);
+  static Graph* GraphFromNodeSizes(igraph_t* graph, std::vector<double> const& node_sizes);
 
   int has_self_loops();
 
@@ -108,9 +102,9 @@ public:
 
   Graph* collapse_graph(MutableVertexPartition* partition);
 
-  vector<size_t> const& get_neighbour_edges(size_t v, igraph_neimode_t mode);
+  std::vector<size_t> const& get_neighbour_edges(size_t v, igraph_neimode_t mode);
 
-  vector<size_t> const& get_neighbours(size_t v, igraph_neimode_t mode);
+  std::vector<size_t> const& get_neighbours(size_t v, igraph_neimode_t mode);
 
   size_t get_random_neighbour(size_t v, igraph_neimode_t mode, igraph_rng_t* rng);
 
@@ -179,9 +173,9 @@ public:
     to = IGRAPH_TO(this->get_igraph(), eid);
   }
 
-  inline vector<size_t> edge(size_t e)
+  inline std::vector<size_t> edge(size_t e)
   {
-    vector<size_t> edge(2);
+    std::vector<size_t> edge(2);
     this->edge(e, edge[0], edge[1]);
     return edge;
   }
@@ -236,33 +230,33 @@ protected:
   igraph_lazy_adjlist_t _adjlist_all;
 
   // Utility variables to easily access the strength of each node
-  vector<double> _strength_in;
-  vector<double> _strength_out;
+  std::vector<double> _strength_in;
+  std::vector<double> _strength_out;
 
-  vector<size_t> _degree_in;
-  vector<size_t> _degree_out;
-  vector<size_t> _degree_all;
+  std::vector<size_t> _degree_in;
+  std::vector<size_t> _degree_out;
+  std::vector<size_t> _degree_all;
 
-  vector<double> _edge_weights;      // Used for the weight of the edges.
-  vector<double> _node_sizes;        // Used for the size of the nodes.
-  vector<double> _node_self_weights; // Used for the self weight of the nodes.
+  std::vector<double> _edge_weights;      // Used for the weight of the edges.
+  std::vector<double> _node_sizes;        // Used for the size of the nodes.
+  std::vector<double> _node_self_weights; // Used for the self weight of the nodes.
 
   void cache_neighbours(size_t v, igraph_neimode_t mode);
 
-  vector<size_t> _cached_neighs_from;
+  std::vector<size_t> _cached_neighs_from;
   size_t _current_node_cache_neigh_from;
-  vector<size_t> _cached_neighs_to;
+  std::vector<size_t> _cached_neighs_to;
   size_t _current_node_cache_neigh_to;
-  vector<size_t> _cached_neighs_all;
+  std::vector<size_t> _cached_neighs_all;
   size_t _current_node_cache_neigh_all;
 
   void cache_neighbour_edges(size_t v, igraph_neimode_t mode);
 
-  vector<size_t> _cached_neigh_edges_from;
+  std::vector<size_t> _cached_neigh_edges_from;
   size_t _current_node_cache_neigh_edges_from;
-  vector<size_t> _cached_neigh_edges_to;
+  std::vector<size_t> _cached_neigh_edges_to;
   size_t _current_node_cache_neigh_edges_to;
-  vector<size_t> _cached_neigh_edges_all;
+  std::vector<size_t> _cached_neigh_edges_all;
   size_t _current_node_cache_neigh_edges_all;
 
   double _total_weight;
@@ -283,9 +277,5 @@ protected:
 
   void set_self_weights();
 };
-
-// We need this ugly way to include the MutableVertexPartition
-// to overcome a circular linkage problem.
-#include "MutableVertexPartition.h"
 
 #endif // GRAPHHELPER_INCLUDED

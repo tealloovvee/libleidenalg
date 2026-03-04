@@ -1,5 +1,13 @@
 #include "SurpriseVertexPartition.h"
 
+#ifdef DEBUG
+#include <iostream>
+using std::cerr;
+using std::endl;
+#endif
+
+using std::vector;
+
 SurpriseVertexPartition::SurpriseVertexPartition(Graph* graph, vector<size_t> const& membership) :
     MutableVertexPartition(graph, membership)
 {

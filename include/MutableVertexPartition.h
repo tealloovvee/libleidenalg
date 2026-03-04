@@ -1,21 +1,14 @@
 #ifndef MUTABLEVERTEXPARTITION_H
 #define MUTABLEVERTEXPARTITION_H
 
+#include "libleidenalg_export.h"
+
+#include <cstddef>
+#include <vector>
+
+#include <igraph/igraph.h>
+
 #include "GraphHelper.h"
-
-#include <algorithm>
-#include <map>
-#include <queue>
-#include <string>
-#include <utility>
-
-using std::make_pair;
-using std::map;
-using std::pair;
-using std::priority_queue;
-using std::reverse;
-using std::sort;
-using std::string;
 
 /****************************************************************************
 Contains a partition of graph.
@@ -46,13 +39,13 @@ order to optimise the quality function.
 class LIBLEIDENALG_EXPORT MutableVertexPartition
 {
 public:
-  MutableVertexPartition(Graph* graph, vector<size_t> const& membership);
+  MutableVertexPartition(Graph* graph, std::vector<size_t> const& membership);
 
   MutableVertexPartition(Graph* graph);
 
   virtual MutableVertexPartition* create(Graph* graph);
 
-  virtual MutableVertexPartition* create(Graph* graph, vector<size_t> const& membership);
+  virtual MutableVertexPartition* create(Graph* graph, std::vector<size_t> const& membership);
 
   virtual ~MutableVertexPartition();
 
@@ -61,7 +54,7 @@ public:
     return this->_membership[v];
   };
 
-  inline vector<size_t> const& membership() const
+  inline std::vector<size_t> const& membership() const
   {
     return this->_membership;
   };
@@ -70,9 +63,9 @@ public:
 
   size_t cnodes(size_t comm);
 
-  vector<size_t> get_community(size_t comm);
+  std::vector<size_t> get_community(size_t comm);
 
-  vector<vector<size_t>> get_communities();
+  std::vector<std::vector<size_t>> get_communities();
 
   size_t n_communities();
 
@@ -97,27 +90,28 @@ public:
 
   void renumber_communities();
 
-  void renumber_communities(vector<size_t> const& fixed_nodes, vector<size_t> const& fixed_membership);
+  void renumber_communities(std::vector<size_t> const& fixed_nodes, std::vector<size_t> const& fixed_membership);
 
-  void renumber_communities(vector<size_t> const& new_membership);
+  void renumber_communities(std::vector<size_t> const& new_membership);
 
-  void set_membership(vector<size_t> const& new_membership);
+  void set_membership(std::vector<size_t> const& new_membership);
 
-  void relabel_communities(vector<size_t> const& new_comm_id);
+  void relabel_communities(std::vector<size_t> const& new_comm_id);
 
-  vector<size_t> static rank_order_communities(vector<MutableVertexPartition*> partitions);
+  std::vector<size_t> static rank_order_communities(std::vector<MutableVertexPartition*> partitions);
 
   size_t get_empty_community();
 
   size_t add_empty_community();
 
-  void from_coarse_partition(vector<size_t> const& coarse_partition_membership);
+  void from_coarse_partition(std::vector<size_t> const& coarse_partition_membership);
 
   void from_coarse_partition(MutableVertexPartition* partition);
 
-  void from_coarse_partition(MutableVertexPartition* partition, vector<size_t> const& coarser_membership);
+  void from_coarse_partition(MutableVertexPartition* partition, std::vector<size_t> const& coarser_membership);
 
-  void from_coarse_partition(vector<size_t> const& coarse_partition_membership, vector<size_t> const& coarse_node);
+  void from_coarse_partition(std::vector<size_t> const& coarse_partition_membership,
+                             std::vector<size_t> const& coarse_node);
 
   void from_partition(MutableVertexPartition* partition);
 
@@ -176,9 +170,10 @@ public:
       return 0.0;
   }
 
-  vector<size_t> const& get_neigh_comms(size_t v, igraph_neimode_t);
+  std::vector<size_t> const& get_neigh_comms(size_t v, igraph_neimode_t);
 
-  vector<size_t> get_neigh_comms(size_t v, igraph_neimode_t mode, vector<size_t> const& constrained_membership);
+  std::vector<size_t>
+  get_neigh_comms(size_t v, igraph_neimode_t mode, std::vector<size_t> const& constrained_membership);
 
   // By delegating the responsibility for deleting the graph to the partition,
   // we no longer have to worry about deleting this graph.
@@ -187,15 +182,15 @@ public:
 protected:
   void init_admin();
 
-  vector<size_t> _membership; // Membership vector, i.e. \sigma_i = c means that node i is in community c
+  std::vector<size_t> _membership; // Membership vector, i.e. \sigma_i = c means that node i is in community c
 
   Graph* graph;
 
   // Community size
-  vector<double> _csize;
+  std::vector<double> _csize;
 
   // Number of nodes in community
-  vector<size_t> _cnodes;
+  std::vector<size_t> _cnodes;
 
   double weight_vertex_tofrom_comm(size_t v, size_t comm, igraph_neimode_t mode);
 
@@ -203,29 +198,28 @@ protected:
 
 private:
   // Keep track of the internal weight of each community
-  vector<double> _total_weight_in_comm;
+  std::vector<double> _total_weight_in_comm;
   // Keep track of the total weight to a community
-  vector<double> _total_weight_to_comm;
+  std::vector<double> _total_weight_to_comm;
   // Keep track of the total weight from a community
-  vector<double> _total_weight_from_comm;
+  std::vector<double> _total_weight_from_comm;
   // Keep track of the total internal weight
   double _total_weight_in_all_comms;
   size_t _total_possible_edges_in_all_comms;
   size_t _n_communities;
 
-  vector<size_t> _empty_communities;
+  std::vector<size_t> _empty_communities;
 
   void cache_neigh_communities(size_t v, igraph_neimode_t mode);
-
   size_t _current_node_cache_community_from;
-  vector<double> _cached_weight_from_community;
-  vector<size_t> _cached_neigh_comms_from;
+  std::vector<double> _cached_weight_from_community;
+  std::vector<size_t> _cached_neigh_comms_from;
   size_t _current_node_cache_community_to;
-  vector<double> _cached_weight_to_community;
-  vector<size_t> _cached_neigh_comms_to;
+  std::vector<double> _cached_weight_to_community;
+  std::vector<size_t> _cached_neigh_comms_to;
   size_t _current_node_cache_community_all;
-  vector<double> _cached_weight_all_community;
-  vector<size_t> _cached_neigh_comms_all;
+  std::vector<double> _cached_weight_all_community;
+  std::vector<size_t> _cached_neigh_comms_all;
 
   void clean_mem();
 

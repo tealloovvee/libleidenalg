@@ -1,5 +1,7 @@
 #include "LinearResolutionParameterVertexPartition.h"
 
+using std::vector;
+
 LinearResolutionParameterVertexPartition::LinearResolutionParameterVertexPartition(Graph* graph,
                                                                                    vector<size_t> membership,
                                                                                    double resolution_parameter) :

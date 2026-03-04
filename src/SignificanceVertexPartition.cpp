@@ -6,6 +6,8 @@ using std::cerr;
 using std::endl;
 #endif
 
+using std::vector;
+
 SignificanceVertexPartition::SignificanceVertexPartition(Graph* graph, vector<size_t> const& membership) :
     MutableVertexPartition(graph, membership)
 {

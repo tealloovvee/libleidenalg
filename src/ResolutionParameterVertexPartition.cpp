@@ -1,5 +1,13 @@
 #include "ResolutionParameterVertexPartition.h"
 
+#ifdef DEBUG
+#include <iostream>
+using std::cerr;
+using std::endl;
+#endif
+
+using std::vector;
+
 ResolutionParameterVertexPartition::ResolutionParameterVertexPartition(Graph* graph,
                                                                        vector<size_t> membership,
                                                                        double resolution_parameter) :

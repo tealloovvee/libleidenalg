@@ -1,5 +1,13 @@
 #include "RBConfigurationVertexPartition.h"
 
+#ifdef DEBUG
+#include <iostream>
+using std::cerr;
+using std::endl;
+#endif
+
+using std::vector;
+
 RBConfigurationVertexPartition::RBConfigurationVertexPartition(Graph* graph,
                                                                vector<size_t> const& membership,
                                                                double resolution_parameter) :

@@ -1,5 +1,18 @@
 #include "Optimiser.h"
 
+#include <cfloat>
+#include <ctime>
+#include <deque>
+
+#ifdef DEBUG
+#include <iostream>
+using std::cerr;
+using std::endl;
+#endif
+
+using std::deque;
+using std::vector;
+
 /****************************************************************************
   Create a new Optimiser object
 
@@ -32,11 +45,13 @@ Optimiser::~Optimiser()
   igraph_rng_destroy(&rng);
 }
 
+#ifdef DEBUG
 void Optimiser::print_settings()
 {
   cerr << "Consider communities method:\t" << this->consider_comms << endl;
   cerr << "Refine partition:\t" << this->refine_partition << endl;
 }
+#endif
 
 /*****************************************************************************
   optimise the provided partition.
