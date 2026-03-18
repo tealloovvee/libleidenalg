@@ -1,6 +1,11 @@
 #include "GraphHelper.h"
 
+#include <cmath>
+#include <numeric>
+
 #include "MutableVertexPartition.h"
+
+using std::vector;
 
 #ifdef DEBUG
 #include <iostream>
@@ -8,42 +13,26 @@ using std::cerr;
 using std::endl;
 #endif
 
-using std::vector;
-
 vector<size_t> range(size_t n)
 {
   vector<size_t> range_vec(n);
-  for (size_t i = 0; i < n; i++)
-    range_vec[i] = i;
-  return range_vec;
-}
-
-bool orderCSize(const size_t* A, const size_t* B)
-{
-
-  if (A[1] == B[1])
+  for (size_t i = 0; i < n; ++i)
   {
-    if (A[2] == B[2])
-      return A[0] < B[0];
-    else
-      return A[2] > B[2];
+    range_vec[i] = i;
   }
-  else
-    return A[1] > B[1];
+  return range_vec;
 }
 
 void shuffle(vector<size_t>& v, igraph_rng_t* rng)
 {
-  size_t n = v.size();
-  if (n > 0)
+  const size_t n = v.size();
+  if (n == 0)
   {
-    for (size_t idx = n - 1; idx > 0; idx--)
-    {
-      size_t rand_idx = get_random_int(0, idx, rng);
-      size_t tmp = v[idx];
-      v[idx] = v[rand_idx];
-      v[rand_idx] = tmp;
-    }
+    return;
+  }
+  for (size_t idx = n - 1; idx > 0; --idx)
+  {
+    std::swap(v[idx], v[get_random_int(0, idx, rng)]);
   }
 }
 
@@ -54,9 +43,13 @@ double KL(double q, double p)
 {
   double KL = 0.0;
   if (q > 0.0 && p > 0.0)
+  {
     KL += q * log(q / p);
+  }
   if (q < 1.0 && p < 1.0)
+  {
     KL += (1.0 - q) * log((1.0 - q) / (1.0 - p));
+  }
   return KL;
 }
 
@@ -64,645 +57,536 @@ double KLL(double q, double p)
 {
   double KL = 0.0;
   if (q > 0.0 && p > 0.0)
+  {
     KL += q * log(q / p);
+  }
   if (q < 1.0 && p < 1.0)
+  {
     KL += (1.0 - q) * log((1.0 - q) / (1.0 - p));
+  }
   if (q < p)
+  {
     KL *= -1;
+  }
   return KL;
 }
 
+// deprecated
 Graph::Graph(igraph_t* graph,
-             vector<double> const& edge_weights,
-             vector<double> const& node_sizes,
-             vector<double> const& node_self_weights,
-             int correct_self_loops)
+             vector<double> edge_weights,
+             vector<double> node_sizes,
+             vector<double> node_self_weights,
+             int correct_self_loops) :
+    Graph(graph,
+          std::move(edge_weights),
+          std::move(node_sizes),
+          std::move(node_self_weights),
+          static_cast<bool>(correct_self_loops))
 {
-  this->_graph = graph;
-  this->_remove_graph = false;
-
-  this->init_inclist_adjlist();
-
-  if (edge_weights.size() != this->ecount())
-    throw Exception("Edge weights vector inconsistent length with the edge count of the graph.");
-  this->_edge_weights = edge_weights;
-  this->_is_weighted = true;
-
-  if (node_sizes.size() != this->vcount())
-    throw Exception("Node size vector inconsistent length with the vertex count of the graph.");
-  this->_node_sizes = node_sizes;
-
-  if (node_self_weights.size() != this->vcount())
-    throw Exception("Node self weights vector inconsistent length with the vertex count of the graph.");
-  this->_node_self_weights = node_self_weights;
-
-  this->_correct_self_loops = correct_self_loops;
-
-  this->init_admin();
 }
 
 Graph::Graph(igraph_t* graph,
-             vector<double> const& edge_weights,
-             vector<double> const& node_sizes,
-             vector<double> const& node_self_weights)
+             vector<double> edge_weights,
+             vector<double> node_sizes,
+             vector<double> node_self_weights,
+             bool correct_self_loops) :
+    _graph(graph), _correct_self_loops(correct_self_loops)
 {
-  this->_graph = graph;
-  this->_remove_graph = false;
-
-  this->init_inclist_adjlist();
-
-  if (edge_weights.size() != this->ecount())
-    throw Exception("Edge weights vector inconsistent length with the edge count of the graph.");
-  this->_edge_weights = edge_weights;
-  this->_is_weighted = true;
-
-  if (node_sizes.size() != this->vcount())
-    throw Exception("Node size vector inconsistent length with the vertex count of the graph.");
-  this->_node_sizes = node_sizes;
-
-  this->_correct_self_loops = this->has_self_loops();
-
-  this->_node_self_weights = node_self_weights;
-
-  this->init_admin();
+  init_inclist_adjlist();
+  set_edge_weight(std::move(edge_weights));
+  set_node_size(std::move(node_sizes));
+  set_self_weights(std::move(node_self_weights));
+  init_admin();
 }
 
 Graph::Graph(igraph_t* graph,
-             vector<double> const& edge_weights,
-             vector<double> const& node_sizes,
-             int correct_self_loops)
+             vector<double> edge_weights,
+             vector<double> node_sizes,
+             vector<double> node_self_weights) :
+    _graph(graph)
 {
-  this->_graph = graph;
-  this->_remove_graph = false;
-
-  this->init_inclist_adjlist();
-
-  if (edge_weights.size() != this->ecount())
-    throw Exception("Edge weights vector inconsistent length with the edge count of the graph.");
-  this->_edge_weights = edge_weights;
-  this->_is_weighted = true;
-
-  if (node_sizes.size() != this->vcount())
-    throw Exception("Node size vector inconsistent length with the vertex count of the graph.");
-  this->_node_sizes = node_sizes;
-
-  this->_correct_self_loops = correct_self_loops;
-
-  this->init_admin();
-  this->set_self_weights();
+  init_inclist_adjlist();
+  set_edge_weight(std::move(edge_weights));
+  set_node_size(std::move(node_sizes));
+  set_self_weights(std::move(node_self_weights));
+  _correct_self_loops = has_self_loops();
+  init_admin();
 }
 
-Graph::Graph(igraph_t* graph, vector<double> const& edge_weights, vector<double> const& node_sizes)
+// deprecated
+Graph::Graph(igraph_t* graph, vector<double> edge_weights, vector<double> node_sizes, int correct_self_loops) :
+    Graph(graph, std::move(edge_weights), std::move(node_sizes), static_cast<bool>(correct_self_loops))
 {
-  this->_graph = graph;
-  this->_remove_graph = false;
-
-  this->init_inclist_adjlist();
-
-  if (edge_weights.size() != this->ecount())
-    throw Exception("Edge weights vector inconsistent length with the edge count of the graph.");
-  this->_edge_weights = edge_weights;
-  this->_is_weighted = true;
-
-  if (node_sizes.size() != this->vcount())
-    throw Exception("Node size vector inconsistent length with the vertex count of the graph.");
-  this->_node_sizes = node_sizes;
-
-  this->_correct_self_loops = this->has_self_loops();
-
-  this->init_admin();
-  this->set_self_weights();
 }
 
-Graph* Graph::GraphFromEdgeWeights(igraph_t* graph, vector<double> const& edge_weights, int correct_self_loops)
+Graph::Graph(igraph_t* graph, vector<double> edge_weights, vector<double> node_sizes, bool correct_self_loops) :
+    _graph(graph), _correct_self_loops(correct_self_loops)
 {
-  Graph* g = new Graph(graph, correct_self_loops);
-
-  if (edge_weights.size() != g->ecount())
-    throw Exception("Edge weights vector inconsistent length with the edge count of the graph.");
-  g->_edge_weights = edge_weights;
-  g->_is_weighted = true;
-  g->set_default_node_size();
-  g->init_admin();
-  g->set_self_weights();
-
-  return g;
+  init_inclist_adjlist();
+  set_edge_weight(std::move(edge_weights));
+  set_node_size(std::move(node_sizes));
+  set_self_weights();
+  init_admin();
 }
 
-Graph* Graph::GraphFromEdgeWeights(igraph_t* graph, vector<double> const& edge_weights)
+Graph::Graph(igraph_t* graph, vector<double> edge_weights, vector<double> node_sizes) : _graph(graph)
 {
-  Graph* g = new Graph(graph);
-
-  if (edge_weights.size() != g->ecount())
-    throw Exception("Edge weights vector inconsistent length with the edge count of the graph.");
-  g->_edge_weights = edge_weights;
-  g->_is_weighted = true;
-  g->set_default_node_size();
-
-  g->init_admin();
-  g->set_self_weights();
-
-  return g;
+  init_inclist_adjlist();
+  set_edge_weight(std::move(edge_weights));
+  set_node_size(std::move(node_sizes));
+  set_self_weights();
+  _correct_self_loops = has_self_loops();
+  init_admin();
 }
 
-Graph* Graph::GraphFromNodeSizes(igraph_t* graph, vector<double> const& node_sizes, int correct_self_loops)
+Graph::Graph(igraph_t* graph, vector<double> data_vector, bool correct_self_loops, bool is_edge_weights) :
+    _graph(graph), _correct_self_loops(correct_self_loops)
 {
-  Graph* g = new Graph(graph, correct_self_loops);
-
-  if (node_sizes.size() != g->vcount())
-    throw Exception("Node size vector inconsistent length with the vertex count of the graph.");
-  g->_node_sizes = node_sizes;
-
-  g->set_default_edge_weight();
-  g->_is_weighted = false;
-
-  g->init_admin();
-  g->set_self_weights();
-
-  return g;
+  init_inclist_adjlist();
+  if (is_edge_weights)
+  {
+    set_edge_weight(std::move(data_vector));
+    set_node_size();
+  }
+  else
+  {
+    set_edge_weight();
+    set_node_size(std::move(data_vector));
+  }
+  set_self_weights();
+  init_admin();
 }
 
-Graph* Graph::GraphFromNodeSizes(igraph_t* graph, vector<double> const& node_sizes)
+Graph::Graph(igraph_t* graph, vector<double> data_vector, bool is_edge_weights) : _graph(graph)
 {
-  Graph* g = new Graph(graph);
-
-  g->_graph = graph;
-  g->_remove_graph = false;
-  g->set_defaults();
-  g->_is_weighted = false;
-
-  if (node_sizes.size() != g->vcount())
-    throw Exception("Node size vector inconsistent length with the vertex count of the graph.");
-
-  g->_node_sizes = node_sizes;
-
-  g->_correct_self_loops = g->has_self_loops();
-
-  g->init_admin();
-  g->set_self_weights();
-
-  return g;
+  init_inclist_adjlist();
+  if (is_edge_weights)
+  {
+    set_edge_weight(std::move(data_vector));
+    set_node_size();
+  }
+  else
+  {
+    set_edge_weight();
+    set_node_size(std::move(data_vector));
+  }
+  set_self_weights();
+  _correct_self_loops = has_self_loops();
+  init_admin();
 }
 
-Graph::Graph(igraph_t* graph, int correct_self_loops)
+// deprecated
+Graph::Graph(igraph_t* graph, int correct_self_loops) : Graph(graph, static_cast<bool>(correct_self_loops))
 {
-  this->_graph = graph;
-  this->_remove_graph = false;
-
-  this->init_inclist_adjlist();
-
-  this->_correct_self_loops = correct_self_loops;
-  this->set_defaults();
-  this->_is_weighted = false;
-
-  this->init_admin();
-  this->set_self_weights();
 }
 
-Graph::Graph(igraph_t* graph)
+Graph::Graph(igraph_t* graph, bool correct_self_loops) : _graph(graph), _correct_self_loops(correct_self_loops)
 {
-  this->_graph = graph;
-  this->_remove_graph = false;
+  init_inclist_adjlist();
+  set_edge_weight();
+  set_node_size();
+  set_self_weights();
+  init_admin();
+}
 
-  this->init_inclist_adjlist();
-
-  this->set_defaults();
-  this->_is_weighted = false;
-
-  this->_correct_self_loops = this->has_self_loops();
-
-  this->init_admin();
-  this->set_self_weights();
+Graph::Graph(igraph_t* graph) : _graph(graph)
+{
+  init_inclist_adjlist();
+  set_edge_weight();
+  set_node_size();
+  set_self_weights();
+  _correct_self_loops = has_self_loops();
+  init_admin();
 }
 
 Graph::~Graph()
 {
-  if (this->_remove_graph)
+  if (_owns_graph)
   {
-    igraph_destroy((igraph_t*)this->_graph);
-    delete this->_graph;
+    igraph_destroy(const_cast<igraph_t*>(_graph));
+    delete _graph;
+  }
+  destroy_inclist_adjlist();
+}
+
+Graph::Graph(Graph const& other) :
+    _owns_graph(other._owns_graph),
+    _strength_in(other._strength_in),
+    _strength_out(other._strength_out),
+    _degree_in(other._degree_in),
+    _degree_out(other._degree_out),
+    _degree_all(other._degree_all),
+    _edge_weights(other._edge_weights),
+    _node_sizes(other._node_sizes),
+    _node_self_weights(other._node_self_weights),
+    _total_weight(other._total_weight),
+    _total_size(other._total_size),
+    _is_directed(other._is_directed),
+    _correct_self_loops(other._correct_self_loops),
+    _density(other._density)
+{
+  if (_owns_graph)
+  {
+    igraph_copy(const_cast<igraph_t*>(_graph), other._graph);
+  }
+  else
+  {
+    _graph = other._graph;
+  }
+  init_inclist_adjlist();
+
+  _current_node_cache_neigh_from = static_cast<size_t>(igraph_vcount(_graph) + 1);
+  _current_node_cache_neigh_edges_to = _current_node_cache_neigh_from;
+  _current_node_cache_neigh_edges_all = _current_node_cache_neigh_from;
+}
+
+Graph& Graph::operator=(Graph const& other)
+{
+  if (this == &other)
+  {
+    return *this;
+  }
+  if (_owns_graph)
+  {
+    igraph_destroy(const_cast<igraph_t*>(_graph));
+    delete _graph;
+  }
+  destroy_inclist_adjlist();
+
+  _owns_graph = other._owns_graph;
+  if (other._owns_graph)
+  {
+    igraph_copy(const_cast<igraph_t*>(_graph), other._graph);
+  }
+  else
+  {
+    _graph = other._graph;
+  }
+  init_inclist_adjlist();
+
+  _strength_in = other._strength_in;
+  _strength_out = other._strength_out;
+
+  _degree_in = other._degree_in;
+  _degree_out = other._degree_out;
+  _degree_all = other._degree_all;
+
+  _edge_weights = other._edge_weights;
+  _node_sizes = other._node_sizes;
+  _node_self_weights = other._node_self_weights;
+
+  _current_node_cache_neigh_from = igraph_vcount(_graph) + 1;
+  _current_node_cache_neigh_edges_to = _current_node_cache_neigh_from;
+  _current_node_cache_neigh_edges_all = _current_node_cache_neigh_from;
+
+  _total_weight = other._total_weight;
+  _total_size = other._total_size;
+  _is_directed = other._is_directed;
+
+  _correct_self_loops = other._correct_self_loops;
+  _density = other._density;
+  return *this;
+}
+
+Graph::Graph(Graph&& other) noexcept :
+    _owns_graph(other._owns_graph),
+    _graph(other._graph),
+    _inclist_in(other._inclist_in),
+    _inclist_out(other._inclist_out),
+    _inclist_all(other._inclist_all),
+    _adjlist_in(other._adjlist_in),
+    _adjlist_out(other._adjlist_out),
+    _adjlist_all(other._adjlist_all),
+    _strength_in(std::move(other._strength_in)),
+    _strength_out(std::move(other._strength_out)),
+    _degree_in(std::move(other._degree_in)),
+    _degree_out(std::move(other._degree_out)),
+    _degree_all(std::move(other._degree_all)),
+    _edge_weights(std::move(other._edge_weights)),
+    _node_sizes(std::move(other._node_sizes)),
+    _node_self_weights(std::move(other._node_self_weights)),
+    _cached_neighs_from(std::move(other._cached_neighs_from)),
+    _current_node_cache_neigh_from(other._current_node_cache_neigh_from),
+    _cached_neighs_to(std::move(other._cached_neighs_to)),
+    _current_node_cache_neigh_to(other._current_node_cache_neigh_to),
+    _cached_neighs_all(std::move(other._cached_neighs_all)),
+    _current_node_cache_neigh_all(other._current_node_cache_neigh_all),
+    _cached_neigh_edges_from(std::move(other._cached_neigh_edges_from)),
+    _current_node_cache_neigh_edges_from(other._current_node_cache_neigh_edges_from),
+    _cached_neigh_edges_to(std::move(other._cached_neigh_edges_to)),
+    _current_node_cache_neigh_edges_to(other._current_node_cache_neigh_edges_to),
+    _cached_neigh_edges_all(std::move(other._cached_neigh_edges_all)),
+    _current_node_cache_neigh_edges_all(other._current_node_cache_neigh_edges_all),
+    _total_weight(other._total_weight),
+    _total_size(other._total_size),
+    _is_directed(other._is_directed),
+    _correct_self_loops(other._correct_self_loops),
+    _density(other._density)
+{
+  other._owns_graph = false;
+
+  other.nullify_inclist_adjlist();
+}
+
+Graph& Graph::operator=(Graph&& other) noexcept
+{
+  if (this == &other)
+  {
+    return *this;
   }
 
-  igraph_lazy_inclist_destroy(&this->_inclist_in);
-  igraph_lazy_inclist_destroy(&this->_inclist_out);
-  igraph_lazy_inclist_destroy(&this->_inclist_all);
+  if (_owns_graph)
+  {
+    igraph_destroy(const_cast<igraph_t*>(_graph));
+    delete _graph;
+  }
+  destroy_inclist_adjlist();
 
-  igraph_lazy_adjlist_destroy(&this->_adjlist_in);
-  igraph_lazy_adjlist_destroy(&this->_adjlist_out);
-  igraph_lazy_adjlist_destroy(&this->_adjlist_all);
+  _owns_graph = other._owns_graph;
+  _graph = other._graph;
+  other._owns_graph = false;
+
+  _inclist_in = other._inclist_in;
+  _inclist_out = other._inclist_out;
+  _inclist_all = other._inclist_all;
+  _adjlist_in = other._adjlist_in;
+  _adjlist_out = other._adjlist_out;
+  _adjlist_all = other._adjlist_all;
+
+  other.nullify_inclist_adjlist();
+
+  _strength_in = std::move(other._strength_in);
+  _strength_out = std::move(other._strength_out);
+
+  _degree_in = std::move(other._degree_in);
+  _degree_out = std::move(other._degree_out);
+  _degree_all = std::move(other._degree_all);
+
+  _edge_weights = std::move(other._edge_weights);
+  _node_sizes = std::move(other._node_sizes);
+  _node_self_weights = std::move(other._node_self_weights);
+
+  _current_node_cache_neigh_from = igraph_vcount(_graph) + 1;
+  _current_node_cache_neigh_edges_to = _current_node_cache_neigh_from;
+  _current_node_cache_neigh_edges_all = _current_node_cache_neigh_from;
+
+  _total_weight = other._total_weight;
+  _total_size = other._total_size;
+  _is_directed = other._is_directed;
+
+  _correct_self_loops = other._correct_self_loops;
+  _density = other._density;
+  return *this;
 }
 
-void Graph::init_inclist_adjlist()
+// deprecated
+Graph* Graph::GraphFromEdgeWeights(igraph_t* graph, vector<double> edge_weights, int correct_self_loops)
 {
-  igraph_lazy_inclist_init(this->_graph, &this->_inclist_in, IGRAPH_IN, IGRAPH_LOOPS_TWICE);
-  igraph_lazy_inclist_init(this->_graph, &this->_inclist_out, IGRAPH_OUT, IGRAPH_LOOPS_TWICE);
-  igraph_lazy_inclist_init(this->_graph, &this->_inclist_all, IGRAPH_ALL, IGRAPH_LOOPS_TWICE);
-
-  igraph_lazy_adjlist_init(this->_graph, &this->_adjlist_in, IGRAPH_IN, IGRAPH_LOOPS_TWICE, IGRAPH_MULTIPLE);
-  igraph_lazy_adjlist_init(this->_graph, &this->_adjlist_out, IGRAPH_OUT, IGRAPH_LOOPS_TWICE, IGRAPH_MULTIPLE);
-  igraph_lazy_adjlist_init(this->_graph, &this->_adjlist_all, IGRAPH_ALL, IGRAPH_LOOPS_TWICE, IGRAPH_MULTIPLE);
+  auto* g = new Graph(graph, std::move(edge_weights), static_cast<bool>(correct_self_loops), true);
+  return g;
 }
 
-int Graph::has_self_loops()
+// deprecated
+Graph* Graph::GraphFromEdgeWeights(igraph_t* graph, vector<double> edge_weights)
 {
-  igraph_bool_t has_self_loops;
-  igraph_has_loop(this->_graph, &has_self_loops);
-  return has_self_loops;
+  auto* g = new Graph(graph, std::move(edge_weights), true);
+  return g;
 }
 
-double Graph::possible_edges()
+// deprecated
+Graph* Graph::GraphFromNodeSizes(igraph_t* graph, vector<double> node_sizes, int correct_self_loops)
 {
-  return this->possible_edges(this->vcount());
+  auto* g = new Graph(graph, std::move(node_sizes), static_cast<bool>(correct_self_loops), false);
+  return g;
 }
 
-double Graph::possible_edges(double n)
+// deprecated
+Graph* Graph::GraphFromNodeSizes(igraph_t* graph, vector<double> node_sizes)
+{
+  auto* g = new Graph(graph, std::move(node_sizes), false);
+  return g;
+}
+
+double Graph::possible_edges(double n) const
 {
   double possible_edges = n * (n - 1);
-  if (!this->is_directed())
-    possible_edges /= 2;
-  if (this->correct_self_loops())
+  if (!_is_directed)
+  {
+    possible_edges /= 2.0;
+  }
+  if (_correct_self_loops)
+  {
     possible_edges += n;
-
+  }
   return possible_edges;
-}
-
-void Graph::set_defaults()
-{
-  this->set_default_edge_weight();
-  this->set_default_node_size();
-}
-
-void Graph::set_default_edge_weight()
-{
-  size_t m = this->ecount();
-
-  // Set default edge weight of 1.0
-  this->_edge_weights.clear();
-  this->_edge_weights.resize(m);
-  fill(this->_edge_weights.begin(), this->_edge_weights.end(), 1.0);
-  this->_is_weighted = false;
-}
-
-void Graph::set_default_node_size()
-{
-  size_t n = this->vcount();
-
-  // Set default node size of 1
-  this->_node_sizes.clear();
-  this->_node_sizes.resize(n);
-  fill(this->_node_sizes.begin(), this->_node_sizes.end(), 1);
-}
-
-void Graph::set_self_weights()
-{
-  size_t n = this->vcount();
-
-  // Set default self_weights of the total weight of any possible self-loops
-  this->_node_self_weights.clear();
-  this->_node_self_weights.resize(n);
-  for (size_t v = 0; v < n; v++)
-  {
-#ifdef DEBUG
-    cerr << "\t" << "Size node " << v << ": " << this->node_size(v) << endl;
-#endif
-    double self_weight = 0.0;
-    // There should be only one self loop
-    igraph_integer_t eid;
-    // Get edge id for self loop
-    igraph_get_eid(this->_graph, &eid, v, v, this->is_directed(), false);
-    if (eid >= 0)
-      self_weight = this->edge_weight(eid);
-
-    this->_node_self_weights[v] = self_weight;
-#ifdef DEBUG
-    cerr << "\t" << "Self weight node " << v << ": " << self_weight << endl;
-#endif
-  }
-}
-
-void Graph::init_admin()
-{
-
-  size_t m = this->ecount();
-  size_t n = this->vcount();
-  this->_is_directed = igraph_is_directed(this->_graph);
-
-  this->_strength_in.clear();
-  this->_strength_in.resize(n, 0.0);
-
-  this->_degree_in.clear();
-  this->_degree_in.resize(n, 0.0);
-
-  if (this->_is_directed)
-  {
-    this->_strength_out.clear();
-    this->_strength_out.resize(n, 0.0);
-
-    this->_degree_out.clear();
-    this->_degree_out.resize(n, 0);
-
-    this->_degree_all.clear();
-    this->_degree_all.resize(n, 0);
-  }
-
-  // Determine total weight in the graph.
-  this->_total_weight = 0.0;
-  for (size_t e = 0; e < m; e++)
-  {
-    double w = this->edge_weight(e);
-    this->_total_weight += w;
-
-    size_t from, to;
-    this->edge(e, from, to);
-
-    if (this->is_directed())
-    {
-      this->_strength_in[to] += w;
-      this->_strength_out[from] += w;
-
-      this->_degree_in[to]++;
-      this->_degree_out[from]++;
-      this->_degree_all[to]++;
-      this->_degree_all[from]++;
-    }
-    else
-    {
-      // we only compute strength_in and degree_in for undirected graphs
-      this->_strength_in[to] += w;
-      this->_strength_in[from] += w;
-
-      // recall that igraph ignores the mode for undirected graphs
-      this->_degree_in[to]++;
-      this->_degree_in[from]++;
-    }
-  }
-
-  // Make sure to multiply by 2 for undirected graphs
-  // if (!this->is_directed())
-  //  this->_total_weight *= 2.0;
-
-  this->_total_size = 0;
-  for (size_t v = 0; v < n; v++)
-    this->_total_size += this->node_size(v);
-
-  // Calculate density;
-  double w = this->total_weight();
-  double n_size = this->total_size();
-
-  // For now we default to not correcting self loops.
-  // this->_correct_self_loops = false; (remove this as this is set in the constructor)
-
-  double normalise = 0.0;
-  if (this->_correct_self_loops)
-    normalise = n_size * n_size;
-  else
-    normalise = n_size * (n_size - 1);
-
-  if (this->is_directed())
-    this->_density = w / normalise;
-  else
-    this->_density = 2 * w / normalise;
-
-  this->_current_node_cache_neigh_edges_from = n + 1;
-  this->_current_node_cache_neigh_edges_to = n + 1;
-  this->_current_node_cache_neigh_edges_all = n + 1;
-
-  this->_current_node_cache_neigh_from = n + 1;
-  this->_current_node_cache_neigh_to = n + 1;
-  this->_current_node_cache_neigh_all = n + 1;
-}
-
-void Graph::cache_neighbour_edges(size_t v, igraph_neimode_t mode)
-{
-#ifdef DEBUG
-  cerr << "void Graph::cache_neighbour_edges(" << v << ", " << mode << ");" << endl;
-#endif
-  size_t degree = this->degree(v, mode);
-#ifdef DEBUG
-  cerr << "Degree: " << degree << endl;
-#endif
-
-  igraph_vector_int_t* incident_edges;
-
-  vector<size_t>* _cached_neigh_edges = NULL;
-  switch (mode)
-  {
-    case IGRAPH_IN:
-      this->_current_node_cache_neigh_edges_from = v;
-      _cached_neigh_edges = &(this->_cached_neigh_edges_from);
-      incident_edges = igraph_lazy_inclist_get(&this->_inclist_in, v);
-      break;
-    case IGRAPH_OUT:
-      this->_current_node_cache_neigh_edges_to = v;
-      _cached_neigh_edges = &(this->_cached_neigh_edges_to);
-      incident_edges = igraph_lazy_inclist_get(&this->_inclist_out, v);
-      break;
-    case IGRAPH_ALL:
-      this->_current_node_cache_neigh_edges_all = v;
-      _cached_neigh_edges = &(this->_cached_neigh_edges_all);
-      incident_edges = igraph_lazy_inclist_get(&this->_inclist_all, v);
-      break;
-  }
-  _cached_neigh_edges->assign(igraph_vector_int_get_ptr(incident_edges, 0),
-                              igraph_vector_int_get_ptr(incident_edges, degree));
-#ifdef DEBUG
-  cerr << "Number of edges: " << _cached_neigh_edges->size() << endl;
-#endif
-
-#ifdef DEBUG
-  cerr << "exit void Graph::cache_neighbour_edges(" << v << ", " << mode << ");" << endl;
-#endif
 }
 
 vector<size_t> const& Graph::get_neighbour_edges(size_t v, igraph_neimode_t mode)
 {
-  if (!this->is_directed())
-    mode = IGRAPH_ALL; // igraph ignores mode for undirected graphs
+  const igraph_vector_int_t* incident_edges;
+  if (!_is_directed || mode == IGRAPH_ALL)
+  {
+    // igraph ignores mode for undirected graphs
+    if (_current_node_cache_neigh_edges_all != v)
+    {
+      _current_node_cache_neigh_edges_all = v;
+      incident_edges = igraph_lazy_inclist_get(&_inclist_all, v);
+      _cached_neigh_edges_all.assign(
+          igraph_vector_int_get_ptr(incident_edges, 0),
+          igraph_vector_int_get_ptr(incident_edges, static_cast<igraph_int_t>(degree(v, IGRAPH_ALL))));
+    }
+    return _cached_neigh_edges_all;
+  }
 
+  const auto deg = static_cast<igraph_int_t>(degree(v, mode));
   switch (mode)
   {
     case IGRAPH_IN:
-      if (this->_current_node_cache_neigh_edges_from != v)
+    {
+      if (_current_node_cache_neigh_edges_from != v)
       {
-        cache_neighbour_edges(v, mode);
-        this->_current_node_cache_neigh_edges_from = v;
+        _current_node_cache_neigh_edges_from = v;
+        incident_edges = igraph_lazy_inclist_get(&_inclist_in, v);
+        _cached_neigh_edges_from.assign(igraph_vector_int_get_ptr(incident_edges, 0),
+                                        igraph_vector_int_get_ptr(incident_edges, deg));
       }
-      return this->_cached_neigh_edges_from;
+      return _cached_neigh_edges_from;
+    }
     case IGRAPH_OUT:
-      if (this->_current_node_cache_neigh_edges_to != v)
+    {
+      if (_current_node_cache_neigh_edges_to != v)
       {
-        cache_neighbour_edges(v, mode);
-        this->_current_node_cache_neigh_edges_to = v;
+        _current_node_cache_neigh_edges_to = v;
+        incident_edges = igraph_lazy_inclist_get(&_inclist_out, v);
+        _cached_neigh_edges_to.assign(igraph_vector_int_get_ptr(incident_edges, 0),
+                                      igraph_vector_int_get_ptr(incident_edges, deg));
       }
-      return this->_cached_neigh_edges_to;
-    case IGRAPH_ALL:
-      if (this->_current_node_cache_neigh_edges_all != v)
-      {
-        cache_neighbour_edges(v, mode);
-        this->_current_node_cache_neigh_edges_all = v;
-      }
-      return this->_cached_neigh_edges_all;
+      return _cached_neigh_edges_to;
+    }
+    default:
+    {
+      throw Exception("Incorrect model for getting neighbour edges.");
+    }
   }
-  throw Exception("Incorrect model for getting neighbour edges.");
-}
-
-void Graph::cache_neighbours(size_t v, igraph_neimode_t mode)
-{
-#ifdef DEBUG
-  cerr << "void Graph::cache_neighbours(" << v << ", " << mode << ");" << endl;
-#endif
-  size_t degree = this->degree(v, mode);
-#ifdef DEBUG
-  cerr << "Degree: " << degree << endl;
-#endif
-
-  igraph_vector_int_t* neighbours;
-
-  vector<size_t>* _cached_neighs = NULL;
-  switch (mode)
-  {
-    case IGRAPH_IN:
-      this->_current_node_cache_neigh_from = v;
-      _cached_neighs = &(this->_cached_neighs_from);
-      neighbours = igraph_lazy_adjlist_get(&this->_adjlist_in, v);
-      break;
-    case IGRAPH_OUT:
-      this->_current_node_cache_neigh_to = v;
-      _cached_neighs = &(this->_cached_neighs_to);
-      neighbours = igraph_lazy_adjlist_get(&this->_adjlist_out, v);
-      break;
-    case IGRAPH_ALL:
-      this->_current_node_cache_neigh_all = v;
-      _cached_neighs = &(this->_cached_neighs_all);
-      neighbours = igraph_lazy_adjlist_get(&this->_adjlist_all, v);
-      break;
-  }
-  _cached_neighs->assign(igraph_vector_int_get_ptr(neighbours, 0), igraph_vector_int_get_ptr(neighbours, degree));
-
-#ifdef DEBUG
-  cerr << "Number of edges: " << _cached_neighs->size() << endl;
-#endif
-
-#ifdef DEBUG
-  cerr << "exit void Graph::cache_neighbours(" << v << ", " << mode << ");" << endl;
-#endif
 }
 
 vector<size_t> const& Graph::get_neighbours(size_t v, igraph_neimode_t mode)
 {
-  if (!this->is_directed())
-    mode = IGRAPH_ALL; // igraph ignores mode for undirected graphs
+  const igraph_vector_int_t* neighbours;
+  if (!_is_directed || mode == IGRAPH_ALL)
+  {
+    if (_current_node_cache_neigh_all != v)
+    {
+      _current_node_cache_neigh_all = v;
+      neighbours = igraph_lazy_adjlist_get(&_adjlist_all, v);
+      _cached_neighs_all.assign(
+          igraph_vector_int_get_ptr(neighbours, 0),
+          igraph_vector_int_get_ptr(neighbours, static_cast<igraph_int_t>(degree(v, IGRAPH_ALL))));
+    }
+#ifdef DEBUG
+    cerr << "Returning " << _cached_neighs_all.size() << " incoming neighbours\n";
+#endif
+    return _cached_neighs_all;
+  }
 
+  const auto deg = static_cast<igraph_int_t>(degree(v, mode));
   switch (mode)
   {
     case IGRAPH_IN:
-      if (this->_current_node_cache_neigh_from != v)
+      if (_current_node_cache_neigh_from != v)
       {
-        cache_neighbours(v, mode);
-        this->_current_node_cache_neigh_from = v;
+        _current_node_cache_neigh_from = v;
+        neighbours = igraph_lazy_adjlist_get(&_adjlist_in, v);
+        _cached_neighs_from.assign(igraph_vector_int_get_ptr(neighbours, 0),
+                                   igraph_vector_int_get_ptr(neighbours, deg));
       }
 #ifdef DEBUG
-      cerr << "Returning " << this->_cached_neighs_from.size() << " incoming neighbours" << endl;
+      cerr << "Returning " << _cached_neighs_from.size() << " incoming neighbours\n";
 #endif
-      return this->_cached_neighs_from;
+      return _cached_neighs_from;
     case IGRAPH_OUT:
-      if (this->_current_node_cache_neigh_to != v)
+      if (_current_node_cache_neigh_to != v)
       {
-        cache_neighbours(v, mode);
-        this->_current_node_cache_neigh_to = v;
+        _current_node_cache_neigh_to = v;
+        neighbours = igraph_lazy_adjlist_get(&_adjlist_out, v);
+        _cached_neighs_to.assign(igraph_vector_int_get_ptr(neighbours, 0), igraph_vector_int_get_ptr(neighbours, deg));
       }
 #ifdef DEBUG
-      cerr << "Returning " << this->_cached_neighs_to.size() << " incoming neighbours" << endl;
+      cerr << "Returning " << _cached_neighs_to.size() << " incoming neighbours\n";
 #endif
-      return this->_cached_neighs_to;
-    case IGRAPH_ALL:
-      if (this->_current_node_cache_neigh_all != v)
-      {
-        cache_neighbours(v, mode);
-        this->_current_node_cache_neigh_all = v;
-      }
-#ifdef DEBUG
-      cerr << "Returning " << this->_cached_neighs_all.size() << " incoming neighbours" << endl;
-#endif
-      return this->_cached_neighs_all;
+      return _cached_neighs_to;
+    default:
+    {
+      throw Exception("Invalid mode for getting neighbours.");
+    }
   }
-  throw Exception("Invalid mode for getting neighbours.");
 }
 
 /********************************************************************************
  * This should return a random neighbour in O(1)
  ********************************************************************************/
-size_t Graph::get_random_neighbour(size_t v, igraph_neimode_t mode, igraph_rng_t* rng)
+size_t Graph::get_random_neighbour(size_t v, igraph_neimode_t mode, igraph_rng_t* rng) const
 {
-  size_t node = v;
-  size_t rand_neigh = -1;
-
-  if (this->degree(v, mode) <= 0)
+  if (degree(v, mode) <= 0)
+  {
     throw Exception("Cannot select a random neighbour for an isolated node.");
-
-  if (this->is_directed() && mode != IGRAPH_ALL)
-  {
-    if (mode == IGRAPH_OUT)
-    {
-      // Get indices of where neighbours are
-      size_t cum_degree_this_node = (size_t)VECTOR(this->_graph->os)[node];
-      size_t cum_degree_next_node = (size_t)VECTOR(this->_graph->os)[node + 1];
-      // Get a random index from them
-      size_t rand_neigh_idx = get_random_int(cum_degree_this_node, cum_degree_next_node - 1, rng);
-      // Return the neighbour at that index
-#ifdef DEBUG
-      cerr << "Degree: " << this->degree(node, mode)
-           << " diff in cumulative: " << cum_degree_next_node - cum_degree_this_node << endl;
-#endif
-      rand_neigh = VECTOR(this->_graph->to)[(size_t)VECTOR(this->_graph->oi)[rand_neigh_idx]];
-    }
-    else if (mode == IGRAPH_IN)
-    {
-      // Get indices of where neighbours are
-      size_t cum_degree_this_node = (size_t)VECTOR(this->_graph->is)[node];
-      size_t cum_degree_next_node = (size_t)VECTOR(this->_graph->is)[node + 1];
-      // Get a random index from them
-      size_t rand_neigh_idx = get_random_int(cum_degree_this_node, cum_degree_next_node - 1, rng);
-#ifdef DEBUG
-      cerr << "Degree: " << this->degree(node, mode)
-           << " diff in cumulative: " << cum_degree_next_node - cum_degree_this_node << endl;
-#endif
-      // Return the neighbour at that index
-      rand_neigh = VECTOR(this->_graph->from)[(size_t)VECTOR(this->_graph->ii)[rand_neigh_idx]];
-    }
-  }
-  else
-  {
-    // both in- and out- neighbors in a directed graph.
-    size_t cum_outdegree_this_node = (size_t)VECTOR(this->_graph->os)[node];
-    size_t cum_indegree_this_node = (size_t)VECTOR(this->_graph->is)[node];
-
-    size_t cum_outdegree_next_node = (size_t)VECTOR(this->_graph->os)[node + 1];
-    size_t cum_indegree_next_node = (size_t)VECTOR(this->_graph->is)[node + 1];
-
-    size_t total_outdegree = cum_outdegree_next_node - cum_outdegree_this_node;
-    size_t total_indegree = cum_indegree_next_node - cum_indegree_this_node;
-
-    size_t rand_idx = get_random_int(0, total_outdegree + total_indegree - 1, rng);
-
-#ifdef DEBUG
-    cerr << "Degree: " << this->degree(node, mode) << " diff in cumulative: " << total_outdegree + total_indegree
-         << endl;
-#endif
-    // From among in or out neighbours?
-    if (rand_idx < total_outdegree)
-    { // From among outgoing neighbours
-      size_t rand_neigh_idx = cum_outdegree_this_node + rand_idx;
-      rand_neigh = VECTOR(this->_graph->to)[(size_t)VECTOR(this->_graph->oi)[rand_neigh_idx]];
-    }
-    else
-    { // From among incoming neighbours
-      size_t rand_neigh_idx = cum_indegree_this_node + rand_idx - total_outdegree;
-      rand_neigh = VECTOR(this->_graph->from)[(size_t)VECTOR(this->_graph->ii)[rand_neigh_idx]];
-    }
   }
 
-  return rand_neigh;
+  if (_is_directed && mode != IGRAPH_ALL)
+  {
+    if (mode == IGRAPH_IN)
+    {
+      // Get indices of where neighbours are
+      const auto cum_degree_this_node = static_cast<size_t>(VECTOR(_graph->is)[v]);
+      const auto cum_degree_next_node = static_cast<size_t>(VECTOR(_graph->is)[v + 1]);
+      // Get a random index from them
+      const size_t rand_neigh_idx = get_random_int(cum_degree_this_node, cum_degree_next_node - 1, rng);
+#ifdef DEBUG
+      cerr << "Degree: " << degree(node, mode) << " diff in cumulative: " << cum_degree_next_node - cum_degree_this_node
+           << '\n';
+#endif
+      // Return the neighbour at that index
+      return static_cast<size_t>(VECTOR(_graph->from)[static_cast<size_t>(VECTOR(_graph->ii)[rand_neigh_idx])]);
+    }
+
+    // mode == IGRAPH_OUT
+    // Get indices of where neighbours are
+    const auto cum_degree_this_node = static_cast<size_t>(VECTOR(_graph->os)[v]);
+    const auto cum_degree_next_node = static_cast<size_t>(VECTOR(_graph->os)[v + 1]);
+    // Get a random index from them
+    const size_t rand_neigh_idx = get_random_int(cum_degree_this_node, cum_degree_next_node - 1, rng);
+    // Return the neighbour at that index
+#ifdef DEBUG
+    cerr << "Degree: " << degree(node, mode) << " diff in cumulative: " << cum_degree_next_node - cum_degree_this_node
+         << '\n';
+#endif
+    return static_cast<size_t>(VECTOR(_graph->to)[static_cast<size_t>(VECTOR(_graph->oi)[rand_neigh_idx])]);
+  }
+
+  // mode == IGRAPH_ALL
+  // both in- and out- neighbors in a directed graph.
+  const auto cum_outdegree_this_node = static_cast<size_t>(VECTOR(_graph->os)[v]);
+  const auto cum_outdegree_next_node = static_cast<size_t>(VECTOR(_graph->os)[v + 1]);
+  const size_t total_outdegree = cum_outdegree_next_node - cum_outdegree_this_node;
+
+  const auto cum_indegree_this_node = static_cast<size_t>(VECTOR(_graph->is)[v]);
+  const auto cum_indegree_next_node = static_cast<size_t>(VECTOR(_graph->is)[v + 1]);
+  const size_t total_indegree = cum_indegree_next_node - cum_indegree_this_node;
+
+  const size_t rand_idx = get_random_int(0, total_outdegree + total_indegree - 1, rng);
+
+#ifdef DEBUG
+  cerr << "Degree: " << degree(node, mode) << " diff in cumulative: " << total_outdegree + total_indegree << '\n';
+#endif
+  // From among in or out neighbours?
+  if (rand_idx < total_outdegree)
+  { // From among outgoing neighbours
+    const size_t rand_neigh_idx = cum_outdegree_this_node + rand_idx;
+    return static_cast<size_t>(VECTOR(_graph->to)[static_cast<size_t>(VECTOR(_graph->oi)[rand_neigh_idx])]);
+  }
+  // From among incoming neighbours
+  const size_t rand_neigh_idx = cum_indegree_this_node + rand_idx - total_outdegree;
+  return static_cast<size_t>(VECTOR(_graph->from)[static_cast<size_t>(VECTOR(_graph->ii)[rand_neigh_idx])]);
 }
 
 /****************************************************************************
@@ -718,89 +602,257 @@ size_t Graph::get_random_neighbour(size_t v, igraph_neimode_t mode, igraph_rng_t
 Graph* Graph::collapse_graph(MutableVertexPartition* partition)
 {
 #ifdef DEBUG
-  cerr << "Graph* Graph::collapse_graph(vector<size_t> membership)" << endl;
+  cerr << "Graph* Graph::collapse_graph(vector<size_t> membership)\n";
+  cerr << "Current graph has " << this->vcount() << " nodes and " << this->ecount() << " edges.\n";
+  cerr << "Collapsing to graph with " << partition->n_communities() << " nodes.\n";
 #endif
 
-#ifdef DEBUG
-  cerr << "Current graph has " << this->vcount() << " nodes and " << this->ecount() << " edges." << endl;
-  cerr << "Collapsing to graph with " << partition->n_communities() << " nodes." << endl;
-#endif
-
-  size_t n_collapsed = partition->n_communities();
-  vector<vector<size_t>> community_memberships = partition->get_communities();
+  const size_t n_collapsed = partition->n_communities();
+  const vector<vector<size_t>> community_memberships = partition->get_communities();
 
   vector<double> collapsed_weights;
-  double total_collapsed_weight = 0.0;
 
   vector<double> edge_weight_to_community(n_collapsed, 0.0);
-  vector<bool> neighbour_comm_added(n_collapsed, false);
+  vector<bool> neighbour_comm_added(n_collapsed, 0);
 
   // collapsed edges for new graph
   igraph_vector_int_t edges;
   igraph_vector_int_init(&edges, 0);
 
-  for (size_t v_comm = 0; v_comm < n_collapsed; v_comm++)
+  vector<size_t> neighbour_communities;
+  neighbour_communities.reserve(n_collapsed);
+  if (_is_directed)
   {
-    vector<size_t> neighbour_communities;
-    for (size_t v : community_memberships[v_comm])
+    for (size_t v_comm = 0; v_comm < n_collapsed; ++v_comm)
     {
-      for (size_t e : this->get_neighbour_edges(v, IGRAPH_OUT))
+      for (const size_t v : community_memberships[v_comm])
       {
-        size_t from, to;
-        this->edge(e, from, to);
-
-        if ((size_t)from != v)
+        for (const size_t e : get_neighbour_edges(v, IGRAPH_OUT))
         {
-          // need to skip because IGRAPH_OUT is ignored for undirected graphs
-          continue;
+          size_t from;
+          size_t to;
+          edge(e, from, to);
+
+          const size_t u_comm = partition->membership(to);
+          double w = edge_weight(e);
+
+          if (neighbour_comm_added[u_comm] == 0)
+          {
+            neighbour_comm_added[u_comm] = 1;
+            neighbour_communities.push_back(u_comm);
+          }
+          edge_weight_to_community[u_comm] += w;
         }
-
-        size_t u_comm = partition->membership(to);
-
-        double w = this->edge_weight(e);
-        // Self loops appear twice here if the graph is undirected, so divide by 2.0 in that case.
-        if (from == to && !this->is_directed())
-          w /= 2.0;
-
-        if (!neighbour_comm_added[u_comm])
-        {
-          neighbour_comm_added[u_comm] = true;
-          neighbour_communities.push_back(u_comm);
-        }
-        edge_weight_to_community[u_comm] += w;
       }
+
+      for (const size_t u_comm : neighbour_communities)
+      {
+        igraph_vector_int_push_back(&edges, static_cast<igraph_int_t>(v_comm));
+        igraph_vector_int_push_back(&edges, static_cast<igraph_int_t>(u_comm));
+        collapsed_weights.push_back(edge_weight_to_community[u_comm]);
+
+        // reset edge_weight_to_community to all 0.0 and neighbour_comm_added to all false
+        edge_weight_to_community[u_comm] = 0.0;
+        neighbour_comm_added[u_comm] = 0;
+      }
+      neighbour_communities.clear();
     }
-
-    for (size_t u_comm : neighbour_communities)
+  }
+  else
+  {
+    for (size_t v_comm = 0; v_comm < n_collapsed; ++v_comm)
     {
-      igraph_vector_int_push_back(&edges, v_comm);
-      igraph_vector_int_push_back(&edges, u_comm);
-      collapsed_weights.push_back(edge_weight_to_community[u_comm]);
-      total_collapsed_weight += edge_weight_to_community[u_comm];
+      for (const size_t v : community_memberships[v_comm])
+      {
+        for (const size_t e : get_neighbour_edges(v, IGRAPH_OUT))
+        {
+          size_t from;
+          size_t to;
+          edge(e, from, to);
 
-      // reset edge_weight_to_community to all 0.0 and neighbour_comm_added to all false
-      edge_weight_to_community[u_comm] = 0.0;
-      neighbour_comm_added[u_comm] = false;
+          if (from != v)
+          {
+            // need to skip because IGRAPH_OUT is ignored for undirected graphs
+            continue;
+          }
+
+          const size_t u_comm = partition->membership(to);
+          double w = edge_weight(e);
+
+          // Self loops appear twice here if the graph is undirected, so divide by 2.0 in that case.
+          if (from == to)
+          {
+            w /= 2.0;
+          }
+
+          if (neighbour_comm_added[u_comm] == 0)
+          {
+            neighbour_comm_added[u_comm] = 1;
+            neighbour_communities.push_back(u_comm);
+          }
+          edge_weight_to_community[u_comm] += w;
+        }
+      }
+
+      for (const size_t u_comm : neighbour_communities)
+      {
+        igraph_vector_int_push_back(&edges, static_cast<igraph_int_t>(v_comm));
+        igraph_vector_int_push_back(&edges, static_cast<igraph_int_t>(u_comm));
+        collapsed_weights.push_back(edge_weight_to_community[u_comm]);
+
+        // reset edge_weight_to_community to all 0.0 and neighbour_comm_added to all false
+        edge_weight_to_community[u_comm] = 0.0;
+        neighbour_comm_added[u_comm] = 0;
+      }
+      neighbour_communities.clear();
     }
   }
 
   // Create graph based on edges
-  igraph_t* graph = new igraph_t();
-  igraph_create(graph, &edges, n_collapsed, this->is_directed());
+  auto* graph = new igraph_t;
+  igraph_create(graph, &edges, static_cast<igraph_int_t>(n_collapsed), _is_directed);
   igraph_vector_int_destroy(&edges);
+  vector<double> csizes = partition->csize();
 
-  if ((size_t)igraph_vcount(graph) != partition->n_communities())
-    throw Exception("Something went wrong with collapsing the graph.");
-
-  // Calculate new node sizes
-  vector<double> csizes(n_collapsed, 0);
-  for (size_t c = 0; c < partition->n_communities(); c++)
-    csizes[c] = partition->csize(c);
-
-  Graph* G = new Graph(graph, collapsed_weights, csizes, this->_correct_self_loops);
-  G->_remove_graph = true;
+  auto* G = new Graph(graph, std::move(collapsed_weights), std::move(csizes), _correct_self_loops);
+  G->_owns_graph = true;
 #ifdef DEBUG
-  cerr << "exit Graph::collapse_graph(vector<size_t> membership)" << endl << endl;
+  cerr << "exit Graph::collapse_graph(vector<size_t> membership)\n\n";
 #endif
   return G;
+}
+
+void Graph::init_inclist_adjlist()
+{
+  igraph_lazy_inclist_init(_graph, &_inclist_in, IGRAPH_IN, IGRAPH_LOOPS_TWICE);
+  igraph_lazy_inclist_init(_graph, &_inclist_out, IGRAPH_OUT, IGRAPH_LOOPS_TWICE);
+  igraph_lazy_inclist_init(_graph, &_inclist_all, IGRAPH_ALL, IGRAPH_LOOPS_TWICE);
+
+  igraph_lazy_adjlist_init(
+      _graph, &_adjlist_in, IGRAPH_IN, IGRAPH_LOOPS_TWICE, static_cast<igraph_bool_t>(IGRAPH_MULTIPLE));
+  igraph_lazy_adjlist_init(
+      _graph, &_adjlist_out, IGRAPH_OUT, IGRAPH_LOOPS_TWICE, static_cast<igraph_bool_t>(IGRAPH_MULTIPLE));
+  igraph_lazy_adjlist_init(
+      _graph, &_adjlist_all, IGRAPH_ALL, IGRAPH_LOOPS_TWICE, static_cast<igraph_bool_t>(IGRAPH_MULTIPLE));
+}
+
+void Graph::destroy_inclist_adjlist()
+{
+  igraph_lazy_inclist_destroy(&_inclist_in);
+  igraph_lazy_inclist_destroy(&_inclist_out);
+  igraph_lazy_inclist_destroy(&_inclist_all);
+
+  igraph_lazy_adjlist_destroy(&_adjlist_in);
+  igraph_lazy_adjlist_destroy(&_adjlist_out);
+  igraph_lazy_adjlist_destroy(&_adjlist_all);
+}
+
+void Graph::nullify_inclist_adjlist()
+{
+  _inclist_in.length = 0;
+  _inclist_in.incs = nullptr;
+  _inclist_out.length = 0;
+  _inclist_out.incs = nullptr;
+  _inclist_all.length = 0;
+  _inclist_all.incs = nullptr;
+
+  _adjlist_in.length = 0;
+  _adjlist_in.adjs = nullptr;
+  _adjlist_out.length = 0;
+  _adjlist_out.adjs = nullptr;
+  _adjlist_all.length = 0;
+  _adjlist_all.adjs = nullptr;
+}
+
+void Graph::set_self_weights()
+{
+  const igraph_int_t n = igraph_vcount(_graph);
+
+  // Set default self_weights of the total weight of any possible self-loops
+  _node_self_weights.assign(n, 0.0);
+  for (igraph_int_t v = 0; v < n; ++v)
+  {
+    // There should be only one self loop
+    igraph_integer_t eid;
+    // Get edge id for self loop
+    igraph_get_eid(_graph, &eid, v, v, _is_directed, false);
+    if (eid >= 0)
+    {
+      _node_self_weights[v] = _edge_weights[eid];
+#ifdef DEBUG
+      cerr << "\tSelf weight node " << v << ": " << self_weight << '\n';
+#endif
+    }
+  }
+}
+
+void Graph::init_admin()
+{
+  const auto n = static_cast<size_t>(igraph_vcount(_graph));
+  const auto m = static_cast<size_t>(igraph_ecount(_graph));
+  _is_directed = static_cast<bool>(igraph_is_directed(_graph));
+
+  _strength_in.assign(n, 0.0);
+
+  _degree_in.assign(n, 0.0);
+
+  const double normalise = _correct_self_loops ? _total_size * _total_size : _total_size * (_total_size - 1);
+
+  // Determine total weight in the graph.
+  if (_is_directed)
+  {
+    _strength_out.assign(n, 0);
+    _degree_out.assign(n, 0);
+    _degree_all.assign(n, 0);
+
+    for (size_t e = 0; e < m; ++e)
+    {
+      const double w = _edge_weights[e];
+      _total_weight += w;
+
+      const size_t from = IGRAPH_FROM(_graph, e);
+      const size_t to = IGRAPH_TO(_graph, e);
+
+      _strength_in[to] += w;
+      _strength_out[from] += w;
+
+      ++_degree_in[to];
+      ++_degree_out[from];
+    }
+    for (size_t v = 0; v < n; ++v)
+    {
+      _degree_all[v] = _degree_in[v] + _degree_out[v];
+    }
+    _density = _total_weight / normalise;
+  }
+  else
+  {
+    for (size_t e = 0; e < m; ++e)
+    {
+      const double w = _edge_weights[e];
+      _total_weight += w;
+
+      const size_t from = IGRAPH_FROM(_graph, e);
+      const size_t to = IGRAPH_TO(_graph, e);
+
+      // we only compute strength_in and degree_in for undirected graphs
+      _strength_in[to] += w;
+      _strength_in[from] += w;
+
+      // recall that igraph ignores the mode for undirected graphs
+      ++_degree_in[to];
+      ++_degree_in[from];
+    }
+    _density = 2 * _total_weight / normalise;
+  }
+
+  _total_size = accumulate(_node_sizes.begin(), _node_sizes.end(), 0.0);
+
+  _current_node_cache_neigh_edges_from = n + 1;
+  _current_node_cache_neigh_edges_to = n + 1;
+  _current_node_cache_neigh_edges_all = n + 1;
+
+  _current_node_cache_neigh_from = n + 1;
+  _current_node_cache_neigh_to = n + 1;
+  _current_node_cache_neigh_all = n + 1;
 }

@@ -59,6 +59,11 @@ public:
     return this->_membership;
   };
 
+  std::vector<double> const& csize() const
+  {
+    return _csize;
+  };
+
   double csize(size_t comm);
 
   size_t cnodes(size_t comm);
